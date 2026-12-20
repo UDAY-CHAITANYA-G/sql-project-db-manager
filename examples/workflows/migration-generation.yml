@@ -1,0 +1,264 @@
+name: App PDB Migration Script Generation
+
+# =============================================================================
+# PIPELINE: Project Database - Migration Script Generation
+# =============================================================================
+# Generates versioned migration scripts and the consolidated release assets in a
+# single runner job (avoids redundant checkouts, setup-msbuild, and builds).
+# It does NOT deploy to any database - tenant deployment is owned by the
+# "Sync DIT Project DBs (DEV)" / "Sync SIT Project DBs (TEST)" workflows.
+#
+# Branch -> environment -> folders
+#   DEV   -> DIT   -> MyApp.Database/Migrations/DIT   -> core-api DEV
+#   TEST  -> SIT   -> MyApp.Database/Migrations/SIT   -> core-api TEST
+#   main  -> PROD  -> MyApp.Database/Migrations/PROD  -> core-api main
+# =============================================================================
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: false
+
+on:
+  push:
+    branches: [ DEV, TEST ]
+    paths:
+      - 'MyApp.Database/Schema-Model/**'
+      - 'MyApp.Database/Database.sqlproj'
+      - 'MyApp.Database/Script.PostDeployment.sql'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  migration_pipeline:
+    name: "Build, Generate Migration & Release Assets"
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.PAT_FOR_VARIABLES }}
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Setup MSBuild (VS Build Tools)
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup Python
+        shell: powershell
+        run: |
+          $py = Get-Command python -ErrorAction SilentlyContinue
+          if (-not $py) {
+            $candidates = @(
+              "C:\actions-runner\_work\_tool\Python\3.*\x64\python.exe",
+              "C:\hostedtoolcache\windows\Python\3.*\x64\python.exe",
+              "C:\Program Files\Python3*\python.exe",
+              "C:\Python3*\python.exe",
+              "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe"
+            )
+            $found = $candidates | ForEach-Object { Get-Item $_ -ErrorAction SilentlyContinue } | Sort-Object FullName -Descending | Select-Object -First 1
+            if ($found) {
+              $found.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+              $env:PATH = "$($found.DirectoryName);$env:PATH"
+              $py = Get-Command python -ErrorAction SilentlyContinue
+            }
+          }
+          if (-not $py) {
+            $pyDir = Join-Path $env:RUNNER_TEMP "python311"
+            if (-not (Test-Path (Join-Path $pyDir "python.exe"))) {
+              $zip = Join-Path $env:RUNNER_TEMP "python-3.11.9-embed-amd64.zip"
+              [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+              Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip" -OutFile $zip -UseBasicParsing
+              Expand-Archive -Path $zip -DestinationPath $pyDir -Force
+            }
+            $pyDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+            $env:PATH = "$pyDir;$env:PATH"
+          }
+          echo "PYTHONUTF8=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          echo "PYTHONIOENCODING=utf-8" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          python --version
+
+      - name: Resolve Target Environment From Branch
+        id: env_check
+        shell: powershell
+        run: |
+          switch ("${{ github.ref_name }}") {
+            "DEV"  { $target = "DIT" }
+            "TEST" { $target = "SIT" }
+            "main" { $target = "PROD" }
+            default {
+              Write-Error "Branch '${{ github.ref_name }}' is not mapped to an environment. Run this workflow on DEV, TEST or main."
+              exit 1
+            }
+          }
+          Write-Host "Branch '${{ github.ref_name }}' -> environment '$target' -> Migrations/$target"
+          echo "TARGET_ENV=$target" >> $env:GITHUB_ENV
+          echo "target_env=$target" >> $env:GITHUB_OUTPUT
+
+      - name: Detect Schema Changes & Generate Migration Script
+        run: python ProjectDBTools/cli/generate_migration.py --env "${{ env.TARGET_ENV }}" --skip-validate
+
+      - name: Commit & Push Generated Migration Script
+        id: commit_migrations
+        shell: powershell
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          $envFolder = "MyApp.Database/Migrations/${{ env.TARGET_ENV }}/"
+
+          # Stage ONLY this environment's folder: other environments are never touched.
+          git add -- $envFolder
+
+          $status = git status --porcelain -- $envFolder
+          if (-not $status) {
+            Write-Host "INFO: No changes detected - no migration script generated."
+            echo "has_changes=false" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+
+          Write-Host "Generated migration assets:"
+          Write-Host $status
+
+          git commit -m "Auto-generated ${{ env.TARGET_ENV }} migration script [skip ci]"
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "CRITICAL: Could not push the generated migration script to '${{ github.ref_name }}'."
+            exit 1
+          }
+
+          Write-Host "SUCCESS: Migration script pushed (SHA: $(git rev-parse HEAD))"
+          echo "has_changes=true" >> $env:GITHUB_OUTPUT
+
+      - name: Check Whether Release Assets Need Rebuild
+        id: asset_trigger
+        shell: powershell
+        run: |
+          $needsRebuild = $false
+          if ("${{ steps.commit_migrations.outputs.has_changes }}" -eq "true" -or "${{ github.event_name }}" -eq "workflow_dispatch") {
+            $needsRebuild = $true
+          } else {
+            $changedFiles = git diff --name-only HEAD~1 HEAD 2>$null
+            if ($changedFiles -match "APP\.Database/(Database\.sqlproj|Script\.PostDeployment\.sql)") {
+              $needsRebuild = $true
+            }
+          }
+          $val = if ($needsRebuild) { "true" } else { "false" }
+          Write-Host "needs_rebuild=$val"
+          echo "needs_rebuild=$val" >> $env:GITHUB_OUTPUT
+
+      - name: Build Database Project (.sqlproj)
+        if: steps.asset_trigger.outputs.needs_rebuild != 'true'
+        shell: powershell
+        run: msbuild MyApp.Database/Database.sqlproj /t:Build /p:Configuration=Release /p:CmdLineInMemoryStorage=TRUE /m /clp:ErrorsOnly
+
+      - name: Rebuild Project_DB.sql and Project_Db.dacpac
+        if: steps.asset_trigger.outputs.needs_rebuild == 'true'
+        shell: powershell
+        run: |
+          python ProjectDBTools/cli/generate_migration.py --full-script
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "generate_migration.py --full-script failed."
+            exit 1
+          }
+          if (-not (Test-Path "MyApp.Database/bin/Release/Database.dacpac")) {
+            Write-Error "MSBuild failed to produce Database.dacpac."
+            exit 1
+          }
+
+      - name: Commit & Push Release Assets
+        id: commit_release_assets
+        if: steps.asset_trigger.outputs.needs_rebuild == 'true'
+        shell: powershell
+        run: |
+          $assetPaths = @(
+            "MyApp.Database/ProjectDBScript/",
+            "MyApp.Database/Database.sqlproj"
+          )
+          git add -- $assetPaths
+
+          $status = git status --porcelain -- $assetPaths
+          if (-not $status) {
+            Write-Host "INFO: Project_DB.sql and Project_Db.dacpac are unchanged."
+            echo "assets_changed=false" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+
+          git commit -m "Auto-generated Project_DB.sql and Project_Db.dacpac [skip ci]"
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "CRITICAL: Could not push the release assets to '${{ github.ref_name }}'."
+            exit 1
+          }
+          Write-Host "SUCCESS: Release assets committed (SHA: $(git rev-parse HEAD))"
+          echo "assets_changed=true" >> $env:GITHUB_OUTPUT
+
+      - name: Push Release Assets to core-api
+        if: steps.commit_release_assets.outputs.assets_changed == 'true' && (github.ref_name == 'DEV' || github.ref_name == 'TEST' || github.ref_name == 'main')
+        env:
+          API_PAT: ${{ secrets.PAT_FOR_VARIABLES }}
+        shell: powershell
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:API_PAT)) {
+            Write-Error "PAT_FOR_VARIABLES is not configured - cannot push release assets to core-api."
+            exit 1
+          }
+
+          switch ("${{ env.TARGET_ENV }}") {
+            "DIT"  { $apiBranch = "DEV" }
+            "SIT"  { $apiBranch = "TEST" }
+            "PROD" { $apiBranch = "main" }
+          }
+          Write-Host "Environment ${{ env.TARGET_ENV }} -> core-api branch '$apiBranch'"
+
+          git clone --depth 1 --branch $apiBranch "https://x-access-token:$($env:API_PAT)@github.com/<your-org>/<your-master-api-repo>.git" external-api-repo
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Failed to clone <your-org>/<your-master-api-repo> branch '$apiBranch'."
+            exit 1
+          }
+
+          $targetDir = "external-api-repo/MyApp.CoreApi/MyApp.CoreApi.API/Resources"
+          New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+          Copy-Item "MyApp.Database/ProjectDBScript/Project_DB.sql"    "$targetDir/Project_DB.sql"    -Force
+          Copy-Item "MyApp.Database/ProjectDBScript/Project_Db.dacpac" "$targetDir/Project_Db.dacpac" -Force
+
+          Push-Location external-api-repo
+          try {
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -- "MyApp.CoreApi/MyApp.CoreApi.API/Resources/Project_DB.sql" "MyApp.CoreApi/MyApp.CoreApi.API/Resources/Project_Db.dacpac"
+
+            if (-not (git status --porcelain)) {
+              Write-Host "INFO: core-api already has these release assets."
+              return
+            }
+            git commit -m "Auto-update Project_DB.sql and Project_Db.dacpac release assets"
+            git push origin $apiBranch
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "Failed to push release assets to <your-org>/<your-master-api-repo> branch '$apiBranch'."
+              exit 1
+            }
+            Write-Host "SUCCESS: Release assets pushed to <your-org>/<your-master-api-repo> branch '$apiBranch'."
+          } finally {
+            Pop-Location
+          }
+
+      - name: Job Summary
+        if: always()
+        shell: powershell
+        run: |
+          $envName = "${{ env.TARGET_ENV }}"
+          $changed = "${{ steps.commit_migrations.outputs.has_changes }}"
+          $state = if ($changed -eq 'true') { ':white_check_mark: generated and committed' } else { 'no changes' }
+          $assetsState = if ("${{ steps.commit_release_assets.outputs.assets_changed }}" -eq 'true') { ':white_check_mark: regenerated' } elseif ($changed -ne 'true') { 'skipped (no changes)' } else { 'unchanged' }
+          $lines = @("## Migration Script Generation", "",
+                     "| | |", "|---|---|",
+                     "| Branch | ``${{ github.ref_name }}`` |",
+                     "| Environment | **$envName** |",
+                     "| Folder | ``MyApp.Database/Migrations/$envName`` |",
+                     "| New migration | $state |",
+                     "| Project_DB.sql / Project_Db.dacpac | $assetsState |")
+          $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>App PDB Manager Tool</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #082d78;
+      --primary-dark: #1e3a8a;
+      --primary-light: #2951c6;
+      --secondary: #2563eb;
+      --tab-active-bg: #c4dbfa;
+      --table-header-bg: #dceafc;
+      --icon-default: #9bc4f6;
+      --blue-50: #eff6ff;
+      --blue-100: #dbeafe;
+      --blue-200: #bfdbfe;
+      --bg: #f9fafb;
+      --panel: #ffffff;
+      --panel-2: #f3f4f6;
+      --border: #e5e7eb;
+      --text: #111827;
+      --muted: #4b5563;
+      --ok: #16a34a;
+      --ok-bg: #dcfce7;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --err: #dc2626;
+      --err-bg: #fee2e2;
+      --purple: #6d28d9;
+      --purple-bg: #ede9fe;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: 'Figtree', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13.5px; height: 100vh;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    header {
+      background: var(--primary); color: #ffffff; border-bottom: 1px solid var(--primary-dark);
+      padding: 10px 22px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(8, 45, 120, 0.18);
+    }
+    .brand { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 10px; color: #ffffff; }
+    .brand-tag { font-size: 11px; font-weight: 600; color: var(--primary); background: var(--tab-active-bg); padding: 2px 8px; border-radius: 6px; }
+    .mdb-pill {
+      font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.35); color: #ffffff; background: rgba(255,255,255,0.16);
+      letter-spacing: 0.1px;
+    }
+    .mdb-pill.mdb-ok { background: #dcfce7; color: #14532d; border-color: #86efac; }
+    .mdb-pill.mdb-warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .mdb-pill.mdb-err { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .nav-tabs {
+      display: flex; gap: 4px; background: rgba(255,255,255,0.12); padding: 4px;
+      border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
+    }
+    .nav-tab {
+      background: transparent; border: none; color: #dbeafe; padding: 7px 16px;
+      border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.15s;
+    }
+    .nav-tab:hover { color: #ffffff; background: rgba(255,255,255,0.12); }
+    .nav-tab.active { background: #ffffff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+    header .controls button {
+      background: rgba(255,255,255,0.14); color: #ffffff; border-color: rgba(255,255,255,0.28);
+    }
+    header .controls button:hover { background: rgba(255,255,255,0.24); color: #ffffff; border-color: #ffffff; }
+    header .controls button.primary {
+      background: var(--tab-active-bg); color: var(--primary); border-color: var(--tab-active-bg);
+    }
+    header .controls button.primary:hover { background: #ffffff; color: var(--primary); }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input[type="text"], input[type="number"], button {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 7px 11px; font-size: 12.5px; font-family: inherit;
+    }
+    select:focus, input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(40,68,165,0.12); }
+    button { cursor: pointer; background: var(--panel); font-weight: 600; transition: all 0.15s; }
+    button:hover { border-color: var(--primary); color: var(--primary); }
+    button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.primary:hover { background: var(--primary-dark); color: #fff; }
+    button.danger { background: var(--err); border-color: var(--err); color: #fff; }
+    button.small { padding: 4px 10px; font-size: 12px; }
+
+    .layout { display: flex; flex: 1; min-height: 0; }
+    aside {
+      width: 330px; min-width: 280px; background: var(--panel);
+      border-right: 1px solid var(--border); display: flex; flex-direction: column;
+    }
+    .aside-panel { display: flex; flex-direction: column; height: 100%; }
+    .aside-head { padding: 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .aside-title { font-size: 11.5px; font-weight: 700; text-transform: uppercase; color: var(--muted); letter-spacing: 0.6px; display: flex; justify-content: space-between; }
+    .aside-filters { display: flex; gap: 6px; }
+    .aside-filters select { flex: 1; min-width: 0; }
+    .aside-group {
+      font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px;
+      color: var(--primary); padding: 10px 6px 3px; margin-top: 4px;
+    }
+    .aside-group:first-child { margin-top: 0; padding-top: 2px; }
+    .run-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+    .run-item {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; cursor: pointer; transition: all 0.15s;
+    }
+    .run-item:hover { border-color: var(--blue-200); background: var(--blue-50); }
+    .run-item.active { border-color: var(--primary); background: var(--blue-50); box-shadow: inset 3px 0 0 var(--primary); }
+    .run-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .run-id { font-weight: 700; font-size: 13px; color: var(--text); }
+    .run-sub { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; margin-top: 3px; }
+
+    .main-pane { flex: 1; overflow-y: auto; padding: 20px 24px; min-width: 0; }
+    .error-banner {
+      background: var(--err-bg); border: 1px solid #fecaca; color: var(--err);
+      border-radius: 8px; padding: 12px 16px; margin-bottom: 14px;
+    }
+    .error-banner b { text-transform: uppercase; font-size: 11.5px; letter-spacing: 0.4px; }
+
+    .hero-summary {
+      background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--primary);
+      border-radius: 8px; padding: 14px 18px; margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+    }
+    .mode-banner {
+      display: inline-flex; align-items: center; gap: 8px; padding: 4px 11px;
+      border-radius: 6px; font-weight: 700; font-size: 12px;
+    }
+    .mode-preview { background: var(--warn-bg); color: var(--warn); }
+    .mode-exec { background: var(--ok-bg); color: var(--ok); }
+
+    .meta-items { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+    .meta-items b { color: var(--text); }
+    .meta-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px;
+      font-weight: 700; text-transform: uppercase;
+    }
+    .b-ok { background: var(--ok-bg); color: var(--ok); }
+    .b-warn { background: var(--warn-bg); color: var(--warn); }
+    .b-err { background: var(--err-bg); color: var(--err); }
+    .b-info { background: var(--blue-100); color: var(--primary); }
+    .b-purple { background: var(--purple-bg); color: var(--purple); }
+
+    .tabs { display: flex; gap: 6px; border-bottom: 2px solid var(--border); margin-bottom: 14px; flex-wrap: wrap; }
+    .tab {
+      background: transparent; border: none; border-bottom: 2px solid transparent; margin-bottom: -2px;
+      border-radius: 0; padding: 9px 16px; color: var(--muted); font-weight: 600;
+    }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .section-title { font-size: 13.5px; font-weight: 700; color: var(--primary); margin: 0; display: flex; align-items: center; gap: 8px; }
+    .section-sub { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      padding: 16px 18px; overflow-x: auto; margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 11px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--primary); font-size: 11.5px; font-weight: 700; text-transform: uppercase; background: var(--table-header-bg); border-bottom: 2px solid var(--blue-200); }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover td { background: var(--blue-50); }
+    tr.db-active td { background: var(--blue-100); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+
+    .impact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .impact-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .impact-box .i-title { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.4px; }
+    .impact-box .i-main { font-size: 21px; font-weight: 800; margin: 5px 0 4px; color: var(--primary); }
+    .impact-box .i-detail { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .impact-box .i-detail b { color: var(--text); }
+
+    .db-filter-bar {
+      background: var(--blue-50); border: 1px solid var(--blue-200); border-radius: 8px;
+      padding: 10px 14px; margin-bottom: 14px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 10px;
+    }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .field select, .field input { width: 100%; }
+    .db-checks {
+      max-height: 240px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: 6px; padding: 0; background: var(--panel);
+    }
+    .db-checks table { margin: 0; width: 100%; border-collapse: collapse; }
+    .db-checks thead th { position: sticky; top: 0; z-index: 2; }
+    .db-checks input[type="checkbox"] { width: auto !important; margin: 0; cursor: pointer; }
+    .console-out {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 14px;
+      font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.55;
+      max-height: 420px; overflow: auto; white-space: pre-wrap; margin: 0;
+    }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+    .log-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 6px;
+      padding: 12px; max-height: 520px; overflow-y: auto;
+      font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.55;
+    }
+    .log-line { white-space: pre-wrap; word-break: break-word; padding: 2px 4px; border-radius: 3px; }
+    .log-line.audit { color: #7dd3fc; }
+    .log-line.bkp { color: #fcd34d; }
+    .log-line.dup { color: #c4b5fd; }
+    .log-line.err { color: #fca5a5; background: rgba(239,68,68,0.15); }
+    .log-line.ok { color: #86efac; }
+    pre.json-view {
+      background: #0f172a; color: #cbd5e1; border-radius: 6px;
+      padding: 14px; max-height: 560px; overflow: auto; margin: 0;
+      font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+    }
+    .empty { color: var(--muted); padding: 18px; text-align: center; }
+    .hidden { display: none !important; }
+    .loading-box { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 26px; color: var(--primary); font-weight: 600; }
+    .spinner {
+      width: 18px; height: 18px; border: 2.5px solid var(--blue-200);
+      border-top-color: var(--primary); border-radius: 50%;
+      animation: spin 0.75s linear infinite; display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px;
+    }
+    .modal-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      max-width: 920px; width: 100%; max-height: 85vh; display: flex; flex-direction: column;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18);
+    }
+    .modal-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 16px 18px; overflow-y: auto; }
+
+    /* Top indeterminate loader bar */
+    .top-loader {
+      height: 3px; width: 100%; background: rgba(37, 99, 235, 0.15);
+      overflow: hidden; flex-shrink: 0; opacity: 0; transition: opacity 0.2s;
+    }
+    .top-loader.active { opacity: 1; }
+    .top-loader-bar {
+      height: 100%; width: 35%; background: linear-gradient(90deg, #60a5fa, #2563eb, #93c5fd);
+      animation: topSlide 1.1s ease-in-out infinite;
+    }
+    @keyframes topSlide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(320%); }
+    }
+
+    /* Toasters */
+    .toast-container {
+      position: fixed; bottom: 20px; right: 20px; z-index: 120;
+      display: flex; flex-direction: column; gap: 8px; max-width: 380px; pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto; background: #0f172a; color: #f8fafc;
+      border-left: 4px solid var(--secondary); border-radius: 8px;
+      padding: 10px 14px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.28);
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+      font-size: 12.5px; animation: toastIn 0.2s ease-out;
+    }
+    .toast.t-ok { border-left-color: #22c55e; }
+    .toast.t-err { border-left-color: #ef4444; }
+    .toast.t-warn { border-left-color: #f59e0b; }
+    .toast-title { font-weight: 700; font-size: 12.5px; margin-bottom: 2px; }
+    .toast-msg { font-size: 11.5px; color: #cbd5e1; line-height: 1.4; }
+    .toast-close {
+      background: transparent; border: none; color: #94a3b8; cursor: pointer;
+      padding: 0 4px; font-size: 15px; line-height: 1;
+    }
+    .toast-close:hover { color: #ffffff; border: none; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Running jobs tray in header */
+    .jobs-tray-wrap { position: relative; }
+    .jobs-tray-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px;
+    }
+    .jobs-tray-btn.has-running {
+      background: rgba(59, 130, 246, 0.28) !important; border-color: #93c5fd !important; color: #ffffff !important;
+    }
+    .jobs-tray-menu {
+      position: absolute; right: 0; top: calc(100% + 8px); width: 360px; max-height: 380px;
+      overflow-y: auto; background: var(--panel); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.22); z-index: 90; padding: 8px;
+    }
+    .jobs-tray-item {
+      padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px;
+      margin-bottom: 6px; cursor: pointer; transition: all 0.12s;
+    }
+    .jobs-tray-item:last-child { margin-bottom: 0; }
+    .jobs-tray-item:hover { border-color: var(--primary); background: var(--blue-50); }
+    @media (max-width: 900px) {
+      body { height: auto; overflow: auto; }
+      .layout { flex-direction: column; }
+      aside { width: 100%; max-height: 300px; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    App <span class="brand-tag">PDB Manager Tool</span>
+  </div>
+  <div class="controls">
+    <span class="mdb-pill mono" id="topServerName" title="Configured SQL Server">Server: ...</span>
+    <div class="jobs-tray-wrap">
+      <button type="button" id="jobsTrayBtn" class="jobs-tray-btn" onclick="toggleJobsTray(event)">Jobs (0)</button>
+      <div id="jobsTrayMenu" class="jobs-tray-menu hidden"></div>
+    </div>
+    <span class="mdb-pill" id="mdbStatus">Connecting to Master DB...</span>
+    <button onclick="toggleInfoModal(true)">Checks &amp; Info</button>
+    <button class="primary" onclick="refreshActiveMode()">Refresh</button>
+  </div>
+</header>
+<div id="topLoader" class="top-loader"><div class="top-loader-bar"></div></div>
+<div id="toastContainer" class="toast-container"></div>
+
+<div class="layout">
+  <aside>
+    <!-- PDB Tools Sidebar -->
+    <div id="asideTools" class="aside-panel">
+      <div class="aside-head">
+        <div class="aside-title"><span>PDB Manager Tools</span><span id="toolCountLabel">8 Actions</span></div>
+      </div>
+      <div class="run-list" id="toolsMenuList"></div>
+    </div>
+
+    <!-- PDB Migration & Release Audit Sidebar -->
+    <div id="asidePdbAudit" class="aside-panel hidden">
+      <div class="aside-head">
+        <button class="small" style="align-self:flex-start;" onclick="switchAppMode('tools')">&larr; Back to PDB Menu</button>
+        <div class="aside-title"><span>Project Databases</span><span id="pdbAuditCountLabel">0</span></div>
+        <div class="aside-filters">
+          <select id="pdbAuditSideFilter" onchange="pdbAuditFailuresOnly=(this.value==='FAIL');renderPdbAuditSidebar();">
+            <option value="ALL">All PDBs</option>
+            <option value="FAIL">With Failures / Offline</option>
+          </select>
+        </div>
+        <input type="text" id="pdbAuditSideSearch" placeholder="Search PDB name or catalog..." oninput="pdbAuditSearchDb=this.value;renderPdbAuditSidebar();" />
+      </div>
+      <div class="run-list" id="pdbAuditDbList"><div class="loading-box"><span class="spinner"></span> Loading PDBs...</div></div>
+    </div>
+  </aside>
+
+  <section class="main-pane">
+    <!-- 1. PDB Tools View -->
+    <div id="toolsView">
+      <div class="card" id="toolConfigCard"></div>
+      <div class="card hidden" id="toolOutputCard"></div>
+    </div>
+
+    <!-- 2. PDB Migration & Release Audit View -->
+    <div id="pdbAuditView" class="hidden">
+      <div id="pdbAuditErrorBanner" class="error-banner hidden"></div>
+      <div class="hero-summary">
+        <div>
+          <div id="pdbAuditHeroTitle" style="font-size:16px;font-weight:700;color:var(--primary);">Select a Project Database</div>
+          <div class="meta-items" id="pdbAuditHeroMeta">Choose a database from the left sidebar to inspect __MigrationHistory and __ReleaseScriptHistory.</div>
+        </div>
+        <div class="meta-actions">
+          <button type="button" onclick="loadPdbAuditScreen(true)">Refresh All PDBs</button>
+          <button type="button" class="primary" onclick="if(pdbAuditSelectedDb) loadPdbAuditDetail(pdbAuditSelectedDb)">Refresh Selected DB</button>
+        </div>
+      </div>
+
+      <div class="cards" id="pdbAuditKpiCards" style="margin-bottom:14px;"></div>
+
+      <div class="tabs">
+        <button class="tab active" id="pdbTabMig" onclick="switchPdbAuditTab('migrations', this)">Migration History</button>
+        <button class="tab" id="pdbTabRel" onclick="switchPdbAuditTab('releases', this)">Release Script History</button>
+      </div>
+
+      <div class="card" id="pdbAuditTableCard">
+        <div class="empty">Select a Project Database from the left sidebar.</div>
+      </div>
+
+      <div class="card hidden" id="pdbAuditLogDrawer"></div>
+    </div>
+  </section>
+</div>
+
+<div id="infoModal" class="modal-backdrop hidden" onclick="if(event.target===this)toggleInfoModal(false)">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div style="font-weight:700;font-size:15px;color:var(--primary);">App PDB Manager Tool &mdash; Complete Reference</div>
+      <button class="small" onclick="toggleInfoModal(false)">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="section-sub" style="margin-bottom:8px;"><b>1. PDB Manager Tools &amp; Capabilities</b></div>
+      <table style="margin-bottom:16px;">
+        <thead><tr><th>Tool / Feature</th><th>Scope &amp; Options</th><th>Behavior &amp; Safety Guards</th></tr></thead>
+        <tbody>
+          <tr><td><b>Generate New Migration</b></td><td class="mono">Development (Locked Env)</td><td>Diffs <span class="mono">Schema-Model</span> against environment snapshot, runs SQL syntax pre-validation, and writes <span class="mono">Migrations/&lt;ENV&gt;/V...__AutoMigration.sql</span>.</td></tr>
+          <tr><td><b>Full Script &amp; DACPAC</b></td><td class="mono">Development (Locked Env)</td><td>Rebuilds consolidated <span class="mono">Project_DB.sql</span> and compiles <span class="mono">Database.sqlproj</span> via MSBuild into <span class="mono">Project_Db.dacpac</span>.</td></tr>
+          <tr><td><b>Sync Project DBs</b></td><td class="mono">Parallel/Seq, Workers, Specific DBs, Master Write-Back</td><td>Applies baseline + pending migrations + release scripts via <span class="mono">sync_project_dbs.py</span> with <span class="mono">tcp:localhost</span>, <span class="mono">-l 30</span> login timeout, and auto-retry on <span class="mono">Timeout [258]</span>.</td></tr>
+          <tr><td><b>Pending Scripts Report</b></td><td class="mono">All Active PDBs</td><td>Reports pending migrations and release scripts across active project databases without modifying schemas.</td></tr>
+          <tr><td><b>Delete Project DB</b></td><td class="mono">Exact DB-Name Confirmation</td><td>Runs <span class="mono">SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE</span> and cleans <span class="mono">ClientProjectJob / Connection / Project</span> rows in Master DB.</td></tr>
+          <tr><td><b>Migration &amp; Release Audit</b></td><td class="mono">All Project DBs</td><td>Lists all Project DBs and inspects <span class="mono">__MigrationHistory</span>, <span class="mono">__ReleaseScriptHistory</span>, <span class="mono">ChangedBy</span> &amp; JSON <span class="mono">ErrorMessage</span>.</td></tr>
+          <tr><td><b>Code Review Check</b></td><td class="mono">Full or Quick (No MSBuild)</td><td>Runs <span class="mono">code-review-agent.ps1</span> (JIRA naming, SQL lint/formatting, seed audit, MSBuild compile, SQL syntax validation).</td></tr>
+          <tr><td><b>Environment &amp; Config</b></td><td class="mono">MASTER_CONN String or Fields</td><td>Supports SQL Auth &amp; Windows Integrated Security, Connection Test, Default Env/Workers, saved locally to <span class="mono">~/.app_db_monitor.json</span> (never committed).</td></tr>
+          <tr><td><b>Live Jobs Tray &amp; Tab Sync</b></td><td class="mono">Multi-Job Tracking + Cancel</td><td>Streams unbuffered logs (<span class="mono">PYTHONUNBUFFERED=1</span>), tracks multiple concurrent jobs across screens, blocks duplicate same-tool runs, supports Cancel, and auto-reloads the existing tab on server restart.</td></tr>
+        </tbody>
+      </table>
+      <div class="section-sub" style="margin-top:8px;">Note: <b>DB Cleaner</b> and <b>SQL Server Health</b> have moved to <b>CORE Tools</b> (<span class="mono">MasterDBManagerTool</span>).</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const TOOLS_CATALOG = [
+    { id: 'generate', title: 'Generate New Migration', group: 'Development', desc: 'Diff Schema-Model against environment snapshot and generate a new timestamped migration script.' },
+    { id: 'full-script', title: 'Full Script & DACPAC', group: 'Development', desc: 'Rebuild consolidated Project_DB.sql and Project_Db.dacpac for the selected environment.' },
+    { id: 'sync', title: 'Sync Project DBs', group: 'Deployment', desc: 'Apply baseline + pending migrations + release scripts across active project databases.' },
+    { id: 'pending-report', title: 'Pending Scripts Report', group: 'Deployment', desc: 'Inspect pending migrations & release scripts across all active project databases.' },
+    { id: 'delete-db', title: 'Delete Project DB', group: 'Deployment', desc: 'Permanently drop a project database and remove its Master DB registration records.' },
+    { id: 'pdb-audit', title: 'Migration & Release Audit', group: 'Maintenance & Monitoring', desc: 'List all Project DBs and inspect __MigrationHistory, __ReleaseScriptHistory, ChangedBy & JSON ErrorMessage.' },
+    { id: 'code-review', title: 'Code Review Check', group: 'Quality Gate', desc: 'Run local CodeReviewAgent (JIRA naming, lint, format, seed audit, MSBuild compile, SQL syntax validation).' },
+    { id: 'config', title: 'Environment & Config', group: 'Configuration', desc: 'Configure Master DB connection, SQL credentials, default environment, and test connectivity.' },
+  ];
+
+  let activeMode = 'tools';
+  let selectedToolId = 'generate';
+  let configuredEnv = 'DIT';
+  let configuredWorkers = 4;
+  let toolProjects = [];
+  let toolProjectsEnv = '';
+  let allRuns = [];
+  let selectedJobId = null;
+  let currentReport = null;
+  let currentLogLines = [];
+  let currentLogSource = '';
+  let lastApiError = '';
+  let selectedDbFilter = 'ALL';
+  let expandedSections = { raw: false, bkp: false, dup: false, logs: false, idx: false, hdbs: false, htbl: false, hunused: false, hmiss: false };
+  const DEFAULT_PREVIEW_ROWS = 5;
+  let healthData = null;
+  let selectedHealthDb = 'ALL';
+
+  function fmtDuration(sec) {
+    const n = Number(sec);
+    if (!isFinite(n) || n < 0) return '0s';
+    if (n < 60) return (n < 10 && n % 1 !== 0 ? n.toFixed(1) : Math.round(n)) + 's';
+    const total = Math.round(n);
+    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+    return h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`;
+  }
+
+  function esc(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function badge(text, customCls) {
+    const t = String(text || '').toUpperCase();
+    let cls = customCls || 'b-info';
+    if (!customCls) {
+      if (['SUCCESS','DROPPED','DELETED','CYCLED','KEEP','COMPLETED','EXECUTED'].includes(t)) cls = 'b-ok';
+      else if (['PARTIALSUCCESS','WOULD_DROP','WOULD_DELETE','DRY_RUN','PREVIEW','SKIPPED_SHARED_WITH_LATEST'].includes(t)) cls = 'b-warn';
+      else if (['REPORT_ONLY'].includes(t)) cls = 'b-purple';
+      else if (['FAILED','ERROR'].includes(t)) cls = 'b-err';
+    }
+    return `<span class="badge ${cls}">${esc(text)}</span>`;
+  }
+
+  function actionLabel(action) {
+    const a = String(action || '').toUpperCase();
+    if (a === 'WOULD_DROP' || a === 'WOULD_DELETE') return badge('Preview: ' + a.replace('WOULD_', 'Would '), 'b-warn');
+    if (a === 'WOULD_REBUILD' || a === 'WOULD_REORGANIZE') return badge('Preview: ' + a.replace('WOULD_', ''), 'b-warn');
+    if (a === 'DROPPED' || a === 'DELETED' || a === 'REBUILD' || a === 'REORGANIZE') return badge('Executed: ' + a, 'b-ok');
+    if (a === 'KEEP') return badge('Kept (Latest)', 'b-ok');
+    if (a === 'NOT_PRESENT') return badge('Not Present', 'b-info');
+    if (a === 'REPORT_ONLY') return badge('Report Only', 'b-purple');
+    if (a === 'SKIPPED_SHARED_WITH_LATEST') return badge('Skipped (In Latest Phase)', 'b-info');
+    return badge(action);
+  }
+
+  function toggleInfoModal(show) { document.getElementById('infoModal').classList.toggle('hidden', !show); }
+
+  function showToast(title, message, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    if (!container) return;
+    const cls = type === 'success' ? 't-ok' : (type === 'error' ? 't-err' : (type === 'warn' ? 't-warn' : ''));
+    const el = document.createElement('div');
+    el.className = `toast ${cls}`;
+    el.innerHTML = `<div><div class="toast-title">${esc(title)}</div>${message ? `<div class="toast-msg">${esc(message)}</div>` : ''}</div><button type="button" class="toast-close" onclick="this.parentElement.remove()">&times;</button>`;
+    container.appendChild(el);
+    setTimeout(() => { if (el.parentElement) el.remove(); }, 4500);
+  }
+
+  let _topLoadDepth = 0;
+  function setGlobalLoading(active) {
+    _topLoadDepth = Math.max(0, _topLoadDepth + (active ? 1 : -1));
+    _syncTopLoader();
+  }
+  function _syncTopLoader() {
+    const anyRunning = Object.values(trackedJobs).some(j => j.status === 'Running');
+    const bar = document.getElementById('topLoader');
+    if (bar) bar.classList.toggle('active', _topLoadDepth > 0 || anyRunning);
+  }
+
+  let trackedJobs = {};
+  let latestJobByTool = {};
+  let globalJobsPollTimer = null;
+
+  function toggleJobsTray(ev) {
+    if (ev) ev.stopPropagation();
+    const menu = document.getElementById('jobsTrayMenu');
+    if (menu) menu.classList.toggle('hidden');
+  }
+  document.addEventListener('click', (e) => {
+    const wrap = document.querySelector('.jobs-tray-wrap');
+    const menu = document.getElementById('jobsTrayMenu');
+    if (menu && wrap && !wrap.contains(e.target)) menu.classList.add('hidden');
+  });
+
+  function renderJobsTray() {
+    const btn = document.getElementById('jobsTrayBtn');
+    const menu = document.getElementById('jobsTrayMenu');
+    if (!btn || !menu) return;
+    const list = Object.values(trackedJobs).sort((a, b) => (b._seq || 0) - (a._seq || 0));
+    const runningCount = list.filter(j => j.status === 'Running').length;
+    btn.classList.toggle('has-running', runningCount > 0);
+    btn.innerHTML = runningCount > 0
+      ? `<span class="spinner" style="width:12px;height:12px;border-width:2px;border-color:rgba(255,255,255,0.35);border-top-color:#fff;"></span> Jobs (${runningCount} Running)`
+      : `Jobs (${list.length})`;
+
+    if (!list.length) {
+      menu.innerHTML = '<div class="empty" style="padding:12px;font-size:12px;">No jobs started in this session yet.</div>';
+      return;
+    }
+    menu.innerHTML = list.map(j => {
+      const meta = TOOLS_CATALOG.find(x => x.id === j.action) || { title: j.action };
+      const st = j.status === 'Running'
+        ? badge('RUNNING', 'b-info')
+        : (j.status === 'Success' ? badge('SUCCESS', 'b-ok') : (j.status === 'Cancelled' ? badge('CANCELLED', 'b-warn') : badge('FAILED', 'b-err')));
+      return `
+        <div class="jobs-tray-item" onclick="openTrackedJob('${esc(j.job_id)}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <b style="font-size:12.5px;">${esc(meta.title)}</b>
+            <div style="display:flex;align-items:center;gap:6px;">
+              ${st}
+              ${j.status === 'Running' ? `<button type="button" class="danger small" style="padding:2px 7px;font-size:11px;" onclick="cancelJob('${esc(j.job_id)}', event)">Cancel</button>` : ''}
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px;">
+            <span class="mono">#${esc(j.job_id)} &middot; ${esc(j.env)}</span>
+            <span>${esc(fmtDuration(j.elapsed_seconds ?? 0))}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function cancelJob(jobId, ev) {
+    if (ev) ev.stopPropagation();
+    const j = trackedJobs[jobId];
+    const meta = j ? (TOOLS_CATALOG.find(x => x.id === j.action) || { title: j.action }) : { title: 'Job' };
+    if (!confirm(`Cancel running ${meta.title} (#${jobId})?`)) return;
+    try {
+      const res = await fetch('/api/tools/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job_id: jobId }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast('Cancel Failed', data.error || 'Unable to cancel job', 'error');
+        return;
+      }
+      if (trackedJobs[jobId]) {
+        trackedJobs[jobId].status = 'Cancelled';
+        trackedJobs[jobId].exit_code = -1;
+        trackedJobs[jobId].lines = [...(trackedJobs[jobId].lines || []), '[CANCELLED] Job cancelled by user.'];
+      }
+      showToast(`${meta.title} Cancelled`, `Job #${jobId} stopped.`, 'warn');
+      renderJobsTray();
+      renderToolsSidebar();
+      _syncTopLoader();
+      if (activeMode === 'tools') {
+        if (j && selectedToolId === j.action) {
+          renderToolConfig();
+          _restoreOutputForTool(j.action);
+        }
+      }
+    } catch (err) {
+      showToast('Cancel Error', String(err), 'error');
+    }
+  }
+
+  async function openTrackedJob(jobId) {
+    const menu = document.getElementById('jobsTrayMenu');
+    if (menu) menu.classList.add('hidden');
+    const j = trackedJobs[jobId];
+    if (!j) return;
+    latestJobByTool[j.action] = jobId;
+    if (activeMode !== 'tools') switchAppMode('tools');
+    await selectTool(j.action);
+  }
+
+  function _restoreOutputForTool(toolId) {
+    const outCard = document.getElementById('toolOutputCard');
+    if (!outCard) return;
+    if (toolId === 'config') { outCard.classList.add('hidden'); return; }
+    const jid = latestJobByTool[toolId];
+    const job = jid ? trackedJobs[jid] : null;
+    if (!job) {
+      outCard.classList.add('hidden');
+      return;
+    }
+    const meta = TOOLS_CATALOG.find(x => x.id === toolId) || { id: toolId, title: toolId };
+    outCard.classList.remove('hidden');
+    renderToolJobState(meta, job);
+  }
+
+  function ensureGlobalJobPolling() {
+    _syncTopLoader();
+    renderJobsTray();
+    if (globalJobsPollTimer) return;
+    globalJobsPollTimer = setInterval(pollRunningJobsTick, 900);
+  }
+
+  async function pollRunningJobsTick() {
+    const runningIds = Object.values(trackedJobs).filter(j => j.status === 'Running').map(j => j.job_id);
+    if (!runningIds.length) {
+      clearInterval(globalJobsPollTimer);
+      globalJobsPollTimer = null;
+      _syncTopLoader();
+      renderJobsTray();
+      return;
+    }
+    let anyChanged = false;
+    for (const jid of runningIds) {
+      try {
+        const jr = await fetch('/api/tools/job?id=' + encodeURIComponent(jid));
+        if (!jr.ok) continue;
+        const job = await jr.json();
+        const prev = trackedJobs[jid];
+        job._seq = prev?._seq || Date.now();
+        trackedJobs[jid] = job;
+        latestJobByTool[job.action] = jid;
+        anyChanged = true;
+
+        if (prev && prev.status === 'Running' && job.status !== 'Running') {
+          const meta = TOOLS_CATALOG.find(x => x.id === job.action) || { title: job.action };
+          if (job.status === 'Success') {
+            showToast(`${meta.title} Completed`, `${job.env} finished in ${fmtDuration(job.elapsed_seconds)}.`, 'success');
+          } else if (job.status === 'Cancelled') {
+            showToast(`${meta.title} Cancelled`, `Job #${jid} stopped.`, 'warn');
+          } else {
+            showToast(`${meta.title} Failed`, `${job.env} exited with code ${job.exit_code}.`, 'error');
+          }
+          if (job.action === 'delete-db' && job.status === 'Success') loadToolProjects(configuredEnv || 'DIT', true, 'delete');
+          if (activeMode === 'tools' && selectedToolId === job.action) {
+            renderToolConfig();
+          }
+        }
+
+        if (activeMode === 'tools' && selectedToolId === job.action && latestJobByTool[job.action] === jid) {
+          const meta = TOOLS_CATALOG.find(x => x.id === job.action) || { id: job.action, title: job.action };
+          const outCard = document.getElementById('toolOutputCard');
+          if (outCard) {
+            outCard.classList.remove('hidden');
+            renderToolJobState(meta, job);
+          }
+        }
+      } catch (_) {}
+    }
+    if (anyChanged) {
+      renderJobsTray();
+      renderToolsSidebar();
+      _syncTopLoader();
+    }
+  }
+
+  async function syncJobsFromServer() {
+    try {
+      const res = await fetch('/api/tools/jobs');
+      const data = await res.json();
+      const items = (data.jobs || []).slice().reverse();
+      let seq = 1;
+      for (const item of items) {
+        if (!trackedJobs[item.job_id]) {
+          item._seq = seq++;
+          trackedJobs[item.job_id] = item;
+        }
+        latestJobByTool[item.action] = item.job_id;
+      }
+      if (Object.values(trackedJobs).some(j => j.status === 'Running')) {
+        ensureGlobalJobPolling();
+      } else {
+        renderJobsTray();
+      }
+      renderToolsSidebar();
+    } catch (_) {}
+  }
+
+  function switchAppMode(mode) {
+    activeMode = mode;
+
+    document.getElementById('asideTools').classList.toggle('hidden', mode !== 'tools');
+    document.getElementById('asidePdbAudit').classList.toggle('hidden', mode !== 'pdb-audit');
+
+    document.getElementById('toolsView').classList.toggle('hidden', mode !== 'tools');
+    document.getElementById('pdbAuditView').classList.toggle('hidden', mode !== 'pdb-audit');
+
+    if (mode === 'tools') {
+      _restoreOutputForTool(selectedToolId);
+    } else if (mode === 'pdb-audit') {
+      loadPdbAuditScreen(false);
+    }
+  }
+
+  function refreshActiveMode() {
+    showToast('Refreshing', 'Reloading active view...', 'info');
+    if (activeMode === 'pdb-audit') loadPdbAuditScreen(true);
+    else if (activeMode === 'tools') {
+      if (selectedToolId === 'config') loadConfigScreen();
+      else loadToolProjects(document.getElementById('toolEnv')?.value || 'DIT', true);
+    }
+  }
+
+  // ==================== PDB TOOLS ====================
+  function renderToolsSidebar() {
+    let html = '';
+    let lastGroup = '';
+    TOOLS_CATALOG.forEach(t => {
+      if (t.group !== lastGroup) {
+        html += `<div class="aside-group">${esc(t.group)}</div>`;
+        lastGroup = t.group;
+      }
+      const runningForTool = Object.values(trackedJobs).some(j => j.action === t.id && j.status === 'Running');
+      const runBadge = runningForTool ? `<span class="badge b-info" style="font-size:10px;padding:1px 6px;"><span class="spinner" style="width:9px;height:9px;border-width:1.5px;vertical-align:middle;margin-right:3px;"></span>Running</span>` : '';
+      html += `
+        <div class="run-item ${t.id === selectedToolId ? 'active' : ''}" onclick="selectTool('${t.id}')">
+          <div class="run-top">
+            <span class="run-id">${esc(t.title)}</span>
+            ${runBadge}
+          </div>
+          <div class="run-sub"><span>${esc(t.desc.slice(0, 68))}...</span></div>
+        </div>
+      `;
+    });
+    document.getElementById('toolsMenuList').innerHTML = html;
+  }
+
+  async function selectTool(toolId) {
+    if (toolId === 'pdb-audit') {
+      switchAppMode('pdb-audit');
+      return;
+    }
+    selectedToolId = toolId;
+    renderToolsSidebar();
+    renderToolConfig();
+    _restoreOutputForTool(toolId);
+    if (toolId === 'sync') {
+      await loadToolProjects(configuredEnv || 'DIT', false, 'apply');
+    } else if (toolId === 'delete-db') {
+      await loadToolProjects(configuredEnv || 'DIT', true, 'delete');
+    } else if (toolId === 'config') {
+      await loadConfigScreen();
+    }
+  }
+
+  let toolProjectsMode = 'apply';
+
+  async function loadToolProjects(envName, force = false, mode = 'apply') {
+    if (!force && toolProjectsEnv === envName && toolProjectsMode === mode && toolProjects.length) return;
+    const box = document.getElementById('toolDbChecks');
+    const delSel = document.getElementById('toolDeleteDb');
+    if (box) box.innerHTML = '<div class="loading-box" style="padding:10px;"><span class="spinner"></span> Discovering active PDBs...</div>';
+    if (delSel) delSel.innerHTML = '<option value="">Loading project databases...</option>';
+    try {
+      const res = await fetch('/api/tools/projects?env=' + encodeURIComponent(envName) + '&mode=' + encodeURIComponent(mode));
+      const data = await res.json();
+      toolProjects = data.projects || [];
+      toolProjectsEnv = envName;
+      toolProjectsMode = mode;
+      renderToolDbCheckboxes();
+      renderDeleteDbSelect();
+    } catch (err) {
+      if (box) box.innerHTML = `<div style="color:var(--err);font-size:12px;">Failed to load PDBs: ${esc(err)}</div>`;
+      if (delSel) delSel.innerHTML = `<option value="">Failed to load PDBs</option>`;
+    }
+  }
+
+  function renderDeleteDbSelect() {
+    const sel = document.getElementById('toolDeleteDb');
+    if (!sel) return;
+    if (!toolProjects.length) {
+      sel.innerHTML = '<option value="">No project databases found</option>';
+      return;
+    }
+    sel.innerHTML = '<option value="">-- Select a Project Database to Delete --</option>' + toolProjects.map(p =>
+      `<option value="${esc(p.catalog)}">${esc(p.name)} — ${esc(p.catalog)}${p.status ? ' (' + esc(p.status) + ')' : ''}</option>`
+    ).join('');
+  }
+
+  function toggleAllToolDbs(masterCb) {
+    document.querySelectorAll('.tool-db-cb').forEach(cb => { cb.checked = masterCb.checked; });
+  }
+
+  function renderToolDbCheckboxes() {
+    const box = document.getElementById('toolDbChecks');
+    if (!box) return;
+    if (!toolProjects.length) {
+      box.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:10px;">No active PDBs returned (or Master DB unreachable).</div>';
+      return;
+    }
+    box.innerHTML = `
+      <table>
+        <tbody>
+          ${toolProjects.map(p => `
+            <tr class="clickable" onclick="if(event.target.type!=='checkbox'){const cb=this.querySelector('.tool-db-cb'); cb.checked=!cb.checked;}">
+              <td style="width:42px;text-align:center;">
+                <input type="checkbox" class="tool-db-cb" value="${esc(p.catalog)}" />
+              </td>
+              <td><b>${esc(p.name)}</b></td>
+              <td class="mono">${esc(p.catalog)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderToolConfig() {
+    const t = TOOLS_CATALOG.find(x => x.id === selectedToolId);
+    const card = document.getElementById('toolConfigCard');
+    if (t.id === 'config') {
+      document.getElementById('toolOutputCard')?.classList.add('hidden');
+      card.innerHTML = `<div class="loading-box"><span class="spinner"></span> Loading current configuration...</div>`;
+      return;
+    }
+    const envVal = configuredEnv || 'DIT';
+
+    let extraFields = '';
+    if (t.id === 'sync') {
+      extraFields = `
+        <div class="field">
+          <label>Execution Mode</label>
+          <select id="toolSyncMode" onchange="const w=document.getElementById('toolWorkers'); if(this.value==='sequential'){w.value=1; w.disabled=true;}else{w.disabled=false; if(Number(w.value)<=1) w.value=4;}">
+            <option value="parallel" selected>Parallel (Multi-DB)</option>
+            <option value="sequential">Sequential (1 DB at a time)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Parallel Workers</label>
+          <input type="number" id="toolWorkers" value="4" min="1" max="8" />
+        </div>
+      `;
+    } else if (t.id === 'delete-db') {
+      extraFields = `
+        <div class="field">
+          <label>Project Database to Delete</label>
+          <select id="toolDeleteDb" onchange="document.getElementById('toolDeleteConfirm').value=''"></select>
+        </div>
+        <div class="field">
+          <label>Type Exact DB Name to Confirm</label>
+          <input type="text" id="toolDeleteConfirm" class="mono" placeholder="e.g. DB9828be1be2..." />
+        </div>
+      `;
+    } else if (t.id === 'generate') {
+      extraFields = `
+        <div class="field">
+          <label>SQL Syntax Pre-Validation</label>
+          <select id="toolSkipValidate">
+            <option value="false" selected>Run Pre-Validation (Recommended)</option>
+            <option value="true">Skip Pre-Validation</option>
+          </select>
+        </div>
+      `;
+    } else if (t.id === 'code-review') {
+      extraFields = `
+        <div class="field">
+          <label>Review Scope</label>
+          <select id="toolCrMode" onchange="togglePdbCrJobs()">
+            <option value="all" selected>Full Code Review (All Checks + MSBuild)</option>
+            <option value="quick">Quick Only (Skip MSBuild Compile)</option>
+            <option value="custom">Custom Selected Jobs</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Verbose Output</label>
+          <select id="toolCrVerbose">
+            <option value="true" selected>Verbose</option>
+            <option value="false">Standard</option>
+          </select>
+        </div>
+        <div id="pdbCrJobsBox" class="hidden" style="grid-column:1 / -1;padding:12px;border:1px solid var(--border);border-radius:8px;background:#f8fafc;">
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;">SELECT SPECIFIC CODE REVIEW JOBS</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;font-size:12px;">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pdbCrJira" checked style="width:auto;" /> JIRA Naming</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pdbCrLint" checked style="width:auto;" /> SQL Lint (BOM/Unicode)</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pdbCrFormat" checked style="width:auto;" /> SQL Format</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pdbCrSeed" style="width:auto;" /> Seed Data Audit</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pdbCrBuild" style="width:auto;" /> MSBuild Compile</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pdbCrValidate" style="width:auto;" /> SQL Syntax Validate</label>
+          </div>
+        </div>
+      `;
+    }
+
+    card.innerHTML = `
+      <div class="section-head">
+        <div>
+          <div class="section-title">${esc(t.title)} ${badge(t.group, 'b-info')}</div>
+          <div class="section-sub" style="margin-top:4px;">${esc(t.desc)}</div>
+        </div>
+      </div>
+      <div class="form-grid">
+        ${t.group === 'Development' ? `
+        <div class="field">
+          <label>Target Environment <span style="font-weight:400;">(locked &middot; <a href="#" onclick="event.preventDefault(); selectTool('config');" style="color:var(--primary);text-decoration:underline;">change in Config</a>)</span></label>
+          <select id="toolEnv" disabled style="background:var(--panel-2);cursor:not-allowed;">
+            <option value="DIT"${envVal==='DIT'?' selected':''}>DIT (DEV)</option>
+            <option value="SIT"${envVal==='SIT'?' selected':''}>SIT (TEST)</option>
+            <option value="PROD"${envVal==='PROD'?' selected':''}>PROD (main)</option>
+          </select>
+        </div>
+        ` : ''}
+        ${extraFields}
+      </div>
+      ${t.id === 'delete-db' ? `
+        <div class="error-banner" style="margin-bottom:14px;">
+          <b>Permanent Delete Warning</b>
+          <div style="font-size:12px;margin-top:3px;">This permanently executes <span class="mono">DROP DATABASE</span> and removes records from <span class="mono">ClientProjectJob</span>, <span class="mono">ClientProjectConnection</span>, and <span class="mono">ClientProject</span>. There is no undo.</div>
+        </div>
+      ` : ''}
+      ${t.id === 'sync' ? `
+        <div class="field" style="margin-bottom:14px;">
+          <label>Target Project Databases <span style="font-weight:400;">(leave all unchecked = ALL active PDBs)</span></label>
+          <div id="toolDbChecks" class="db-checks"></div>
+        </div>
+      ` : ''}
+      ${(() => {
+        const runningJob = Object.values(trackedJobs).find(j => j.action === t.id && j.status === 'Running');
+        if (runningJob) {
+          return `
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button class="primary" id="btnRunTool" disabled style="opacity:0.65;cursor:not-allowed;">
+                <span class="spinner" style="width:12px;height:12px;border-width:2px;border-color:rgba(255,255,255,0.35);border-top-color:#fff;vertical-align:middle;margin-right:6px;"></span>
+                Running ${esc(t.title)} (#${esc(runningJob.job_id)})...
+              </button>
+              <button type="button" class="danger" onclick="cancelJob('${esc(runningJob.job_id)}', event)">Cancel Running Job</button>
+            </div>
+          `;
+        }
+        return `
+          <div style="display:flex;gap:10px;align-items:center;">
+            <button class="${t.id === 'delete-db' ? 'danger' : 'primary'}" id="btnRunTool" onclick="executeSelectedTool()">${t.id === 'delete-db' ? 'Delete Project Database' : 'Run ' + esc(t.title)}</button>
+          </div>
+        `;
+      })()}
+    `;
+    if (t.id === 'sync') renderToolDbCheckboxes();
+    if (t.id === 'delete-db') renderDeleteDbSelect();
+  }
+
+  let cfgUseRawConn = false;
+
+  function _readConfigFormValues() {
+    const rawStr = (document.getElementById('cfgConnString')?.value || '').trim();
+    const payload = {
+      sql_server: document.getElementById('cfgSqlServer').value.trim(),
+      master_db: document.getElementById('cfgMasterDb').value.trim(),
+      auth_mode: document.getElementById('cfgAuthMode').value,
+      sql_user: document.getElementById('cfgSqlUser').value.trim(),
+      sql_password: document.getElementById('cfgSqlPassword').value,
+      trust_cert: document.getElementById('cfgTrustCert').value === 'true',
+      encrypt: document.getElementById('cfgEncrypt').value === 'true',
+      default_env: document.getElementById('cfgDefaultEnv').value,
+      default_workers: Number(document.getElementById('cfgDefaultWorkers').value || 4),
+    };
+    if (cfgUseRawConn && rawStr) {
+      payload.connection_string = rawStr;
+    }
+    return payload;
+  }
+
+  function _buildPreviewConnFromFields() {
+    const srv = document.getElementById('cfgSqlServer').value.trim();
+    const db = document.getElementById('cfgMasterDb').value.trim();
+    const auth = document.getElementById('cfgAuthMode').value;
+    const usr = document.getElementById('cfgSqlUser').value.trim();
+    const pwd = document.getElementById('cfgSqlPassword').value;
+    const trust = document.getElementById('cfgTrustCert').value === 'true';
+    const enc = document.getElementById('cfgEncrypt').value === 'true';
+    const parts = [];
+    if (srv) parts.push('Data Source=' + srv);
+    if (db) parts.push('Initial Catalog=' + db);
+    if (auth === 'windows') {
+      parts.push('Integrated Security=True');
+    }
+    if (trust) parts.push('Trust Server Certificate=True');
+    if (enc) parts.push('Encrypt=True');
+    if (auth !== 'windows') {
+      if (usr) parts.push('User ID=' + usr);
+      parts.push('Password=' + (pwd ? pwd : '***'));
+    }
+    cfgUseRawConn = false;
+    const box = document.getElementById('cfgConnString');
+    if (box) box.value = parts.join(';');
+  }
+
+  function _parseConnStringIntoFields(raw) {
+    cfgUseRawConn = true;
+    const str = String(raw || '').trim();
+    const getMatch = (re) => { const m = str.match(re); return m ? m[1].trim() : ''; };
+    const srv = getMatch(/(?:Server|Data\s+Source)\s*=\s*([^;]+)/i);
+    const db = getMatch(/(?:Database|Initial\s+Catalog)\s*=\s*([^;]+)/i);
+    const isWin = /(?:Integrated\s+Security|Trusted_Connection)\s*=\s*(?:True|SSPI|Yes)/i.test(str);
+    const usr = getMatch(/(?:User\s+Id|UID|User_Id)\s*=\s*([^;]+)/i);
+    const pwd = getMatch(/(?:Password|PWD)\s*=\s*([^;]+)/i);
+    const trust = /Trust\s*Server\s+Certificate\s*=\s*(?:True|Yes)/i.test(str);
+    const enc = /Encrypt\s*=\s*(?:True|Yes)/i.test(str);
+
+    if (srv) document.getElementById('cfgSqlServer').value = srv;
+    if (db) document.getElementById('cfgMasterDb').value = db;
+    document.getElementById('cfgAuthMode').value = isWin ? 'windows' : 'sql';
+    if (!isWin) {
+      if (usr) document.getElementById('cfgSqlUser').value = usr;
+      if (pwd && pwd !== '***') document.getElementById('cfgSqlPassword').value = pwd;
+    } else {
+      document.getElementById('cfgSqlUser').value = '';
+      document.getElementById('cfgSqlPassword').value = '';
+    }
+    document.getElementById('cfgTrustCert').value = trust ? 'true' : 'false';
+    document.getElementById('cfgEncrypt').value = enc ? 'true' : 'false';
+    toggleCfgAuthFields(false);
+  }
+
+  function applyConfigPreset(preset) {
+    if (preset === 'local-win') {
+      const s = 'Data Source=localhost;Initial Catalog=App_Master;Integrated Security=True;Trust Server Certificate=True';
+      document.getElementById('cfgConnString').value = s;
+      _parseConnStringIntoFields(s);
+    } else if (preset === 'dit-sql') {
+      const s = 'Data Source=db-server.example.local;Initial Catalog=Example_MasterDB;Trust Server Certificate=True;User ID=sql_user;Password=***';
+      document.getElementById('cfgConnString').value = s;
+      _parseConnStringIntoFields(s);
+    }
+  }
+
+  function toggleCfgAuthFields(syncPreview = true) {
+    const isWin = document.getElementById('cfgAuthMode').value === 'windows';
+    document.getElementById('cfgSqlUser').disabled = isWin;
+    document.getElementById('cfgSqlPassword').disabled = isWin;
+    if (syncPreview) _buildPreviewConnFromFields();
+  }
+
+  function fmtDateTime(val) {
+    const s = (val || '').trim();
+    if (!s || s === '—' || s === '-') return '—';
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s;
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    let hr = d.getHours();
+    const min = String(d.getMinutes()).padStart(2, '0');
+    const ampm = hr >= 12 ? 'PM' : 'AM';
+    hr = hr % 12 || 12;
+    return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()} ${hr}:${min}${ampm}`;
+  }
+
+  let pdbAuditProjects = [];
+  let pdbAuditSelectedDb = '';
+  let pdbAuditDetail = null;
+  let pdbAuditTab = 'migrations';
+  let pdbAuditSearchDb = '';
+  let pdbAuditFailuresOnly = false;
+  let pdbAuditSearchRow = '';
+  let pdbAuditStatusFilter = 'ALL';
+  let pdbAuditSelectedRowIdx = -1;
+
+  async function loadPdbAuditScreen(force = false) {
+    if (!force && pdbAuditProjects.length && pdbAuditSelectedDb) {
+      renderPdbAuditSidebar();
+      renderPdbAuditKpis();
+      if (pdbAuditDetail) renderPdbAuditDetail();
+      return;
+    }
+    const listEl = document.getElementById('pdbAuditDbList');
+    const errEl = document.getElementById('pdbAuditErrorBanner');
+    if (errEl) errEl.classList.add('hidden');
+    if (listEl) listEl.innerHTML = `<div class="loading-box"><span class="spinner"></span> Loading Project DBs...</div>`;
+    setGlobalLoading(true);
+    try {
+      const res = await fetch('/api/pdb-audit');
+      const data = await res.json();
+      if (!data.connected) {
+        if (listEl) listEl.innerHTML = `<div class="empty">Connection failed.</div>`;
+        if (errEl) {
+          errEl.classList.remove('hidden');
+          errEl.innerHTML = `<strong>Master DB Error:</strong> ${esc(data.error || 'Unable to fetch Project DBs')}`;
+        }
+        return;
+      }
+      pdbAuditProjects = data.projects || [];
+      if (!pdbAuditSelectedDb || !pdbAuditProjects.some(p => p.catalog === pdbAuditSelectedDb)) {
+        const firstFail = pdbAuditProjects.find(p => (p.failed_migrations || 0) > 0 || (p.failed_releases || 0) > 0);
+        const firstOnline = pdbAuditProjects.find(p => p.online);
+        pdbAuditSelectedDb = (firstFail || firstOnline || pdbAuditProjects[0] || {}).catalog || '';
+      }
+      renderPdbAuditSidebar();
+      renderPdbAuditKpis();
+      if (pdbAuditSelectedDb) await loadPdbAuditDetail(pdbAuditSelectedDb);
+    } catch (err) {
+      if (errEl) {
+        errEl.classList.remove('hidden');
+        errEl.innerHTML = `<strong>Error:</strong> ${esc(err)}`;
+      }
+    } finally {
+      setGlobalLoading(false);
+    }
+  }
+
+  function renderPdbAuditSidebar() {
+    const listEl = document.getElementById('pdbAuditDbList');
+    const lbl = document.getElementById('pdbAuditCountLabel');
+    if (!listEl) return;
+    const q = pdbAuditSearchDb.trim().toLowerCase();
+    const filtered = pdbAuditProjects.filter(p => {
+      if (pdbAuditFailuresOnly && p.online && (p.failed_migrations || 0) === 0 && (p.failed_releases || 0) === 0) return false;
+      if (!q) return true;
+      return (p.name || '').toLowerCase().includes(q) || (p.catalog || '').toLowerCase().includes(q);
+    });
+    if (lbl) lbl.textContent = `${filtered.length} / ${pdbAuditProjects.length}`;
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="empty">No matching Project DBs.</div>`;
+      return;
+    }
+    listEl.innerHTML = filtered.map(p => {
+      const active = p.catalog === pdbAuditSelectedDb;
+      const migCls = !p.online ? 'b-err' : (p.failed_migrations > 0 ? 'b-err' : 'b-ok');
+      const relCls = !p.online ? 'b-err' : (p.failed_releases > 0 ? 'b-err' : 'b-info');
+      return `
+        <div class="run-item ${active ? 'active' : ''}" onclick="selectPdbAuditDb('${esc(p.catalog)}')">
+          <div class="run-top">
+            <span class="run-id" style="font-size:12.5px;word-break:break-word;">${esc(p.name)}</span>
+            ${p.online ? '' : `<span title="${esc(p.error || 'Unreachable')}">${badge('OFFLINE', 'b-err')}</span>`}
+          </div>
+          <div class="mono" style="font-size:10.5px;color:var(--muted);word-break:break-all;margin:2px 0 6px;">${esc(p.catalog)}</div>
+          <div class="run-sub">
+            <span>${badge('Mig: ' + p.migration_count + (p.failed_migrations ? ' (' + p.failed_migrations + ' fail)' : ''), migCls)}</span>
+            <span>${badge('Rel: ' + p.release_count + (p.failed_releases ? ' (' + p.failed_releases + ' fail)' : ''), relCls)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderPdbAuditKpis() {
+    const kpiEl = document.getElementById('pdbAuditKpiCards');
+    if (!kpiEl) return;
+    const totalPdbs = pdbAuditProjects.length;
+    const onlinePdbs = pdbAuditProjects.filter(p => p.online).length;
+    const failedPdbs = pdbAuditProjects.filter(p => !p.online || (p.failed_migrations || 0) > 0 || (p.failed_releases || 0) > 0).length;
+    const totalMigs = pdbAuditProjects.reduce((a, p) => a + (p.migration_count || 0), 0);
+    const totalRels = pdbAuditProjects.reduce((a, p) => a + (p.release_count || 0), 0);
+    const sel = pdbAuditProjects.find(p => p.catalog === pdbAuditSelectedDb);
+    kpiEl.innerHTML = `
+      <div class="impact-grid">
+        <div class="impact-box">
+          <div class="i-title">Active PDBs</div>
+          <div class="i-main">${onlinePdbs} / ${totalPdbs}</div>
+          <div class="i-detail">Online project databases</div>
+        </div>
+        <div class="impact-box">
+          <div class="i-title">PDBs With Issues</div>
+          <div class="i-main" style="color:${failedPdbs ? 'var(--err)' : 'var(--ok)'};">${failedPdbs}</div>
+          <div class="i-detail">Failed scripts or offline</div>
+        </div>
+        <div class="impact-box">
+          <div class="i-title">Selected DB Migrations</div>
+          <div class="i-main">${sel ? sel.migration_count : totalMigs}</div>
+          <div class="i-detail">${sel ? (sel.failed_migrations ? `<b style="color:var(--err);">${sel.failed_migrations} failed</b>` : 'All succeeded') : 'Total across all PDBs'}</div>
+        </div>
+        <div class="impact-box">
+          <div class="i-title">Selected DB Releases</div>
+          <div class="i-main">${sel ? sel.release_count : totalRels}</div>
+          <div class="i-detail">${sel ? (sel.failed_releases ? `<b style="color:var(--err);">${sel.failed_releases} failed</b>` : 'All succeeded') : 'Total across all PDBs'}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function switchPdbAuditTab(tabName, btn) {
+    pdbAuditTab = tabName;
+    pdbAuditSelectedRowIdx = -1;
+    document.querySelectorAll('#pdbAuditView .tab').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderPdbAuditDetail();
+  }
+
+  async function selectPdbAuditDb(catalog) {
+    pdbAuditSelectedDb = catalog;
+    pdbAuditDetail = null;
+    pdbAuditSelectedRowIdx = -1;
+    renderPdbAuditSidebar();
+    renderPdbAuditKpis();
+    await loadPdbAuditDetail(catalog);
+  }
+
+  async function loadPdbAuditDetail(catalog) {
+    const tblCard = document.getElementById('pdbAuditTableCard');
+    const drawer = document.getElementById('pdbAuditLogDrawer');
+    const errEl = document.getElementById('pdbAuditErrorBanner');
+    if (errEl) errEl.classList.add('hidden');
+    if (drawer) drawer.classList.add('hidden');
+    if (tblCard) tblCard.innerHTML = `<div class="loading-box"><span class="spinner"></span> Loading migration &amp; release audit for <span class="mono">${esc(catalog)}</span>...</div>`;
+    setGlobalLoading(true);
+    try {
+      const res = await fetch('/api/pdb-audit?db=' + encodeURIComponent(catalog));
+      const data = await res.json();
+      if (!data.connected) {
+        if (errEl) {
+          errEl.classList.remove('hidden');
+          errEl.innerHTML = `<strong>Failed to inspect ${esc(catalog)}:</strong> ${esc(data.error || 'Query error')}`;
+        }
+        if (tblCard) tblCard.innerHTML = `<div class="empty">Could not query ${esc(catalog)}.</div>`;
+        return;
+      }
+      pdbAuditDetail = data;
+      const proj = data.project || {};
+      const migs = data.migrations || [];
+      const rels = data.releases || [];
+      const failM = migs.filter(r => r.status === 'Failed').length;
+      const failR = rels.filter(r => r.status === 'Failed').length;
+      document.getElementById('pdbAuditHeroTitle').innerHTML = `${esc(proj.name || catalog)} ${failM + failR > 0 ? badge((failM + failR) + ' Failed', 'b-err') : badge('Healthy', 'b-ok')}`;
+      document.getElementById('pdbAuditHeroMeta').innerHTML = `<span>Catalog: <b class="mono">${esc(proj.catalog || catalog)}</b></span><span>Migrations: <b>${migs.length}</b></span><span>Release Scripts: <b>${rels.length}</b></span>`;
+      document.getElementById('pdbTabMig').textContent = `Migration History (${migs.length}${failM ? ' — ' + failM + ' Failed' : ''})`;
+      document.getElementById('pdbTabRel').textContent = `Release Script History (${rels.length}${failR ? ' — ' + failR + ' Failed' : ''})`;
+
+      // Auto-select first failed row in active tab so error log is immediately visible
+      const activeRows = pdbAuditTab === 'migrations' ? migs : rels;
+      pdbAuditSelectedRowIdx = activeRows.findIndex(r => r.status === 'Failed');
+      renderPdbAuditDetail();
+    } catch (err) {
+      if (errEl) {
+        errEl.classList.remove('hidden');
+        errEl.innerHTML = `<strong>Error:</strong> ${esc(err)}`;
+      }
+    } finally {
+      setGlobalLoading(false);
+    }
+  }
+
+  function renderPdbAuditDetail() {
+    const tblCard = document.getElementById('pdbAuditTableCard');
+    if (!tblCard || !pdbAuditDetail) return;
+    const rows = pdbAuditTab === 'migrations' ? (pdbAuditDetail.migrations || []) : (pdbAuditDetail.releases || []);
+    const rq = pdbAuditSearchRow.trim().toLowerCase();
+    const indexed = rows.map((r, idx) => ({ r, idx })).filter(({ r }) => {
+      if (pdbAuditStatusFilter !== 'ALL' && (r.status || '') !== pdbAuditStatusFilter) return false;
+      if (!rq) return true;
+      return (r.name || '').toLowerCase().includes(rq) || (r.changed_by || '').toLowerCase().includes(rq) || (r.script_details || '').toLowerCase().includes(rq) || (r.error_message || '').toLowerCase().includes(rq);
+    });
+
+    tblCard.innerHTML = `
+      <div class="toolbar">
+        <input type="text" value="${esc(pdbAuditSearchRow)}" oninput="pdbAuditSearchRow=this.value;renderPdbAuditDetail();" placeholder="Search script name, ChangedBy, details, error..." style="flex:1;min-width:220px;" />
+        <select onchange="pdbAuditStatusFilter=this.value;renderPdbAuditDetail();" style="width:160px;">
+          <option value="ALL" ${pdbAuditStatusFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
+          <option value="Failed" ${pdbAuditStatusFilter === 'Failed' ? 'selected' : ''}>Failed</option>
+          <option value="Success" ${pdbAuditStatusFilter === 'Success' ? 'selected' : ''}>Success</option>
+          <option value="Baseline" ${pdbAuditStatusFilter === 'Baseline' ? 'selected' : ''}>Baseline</option>
+        </select>
+      </div>
+      <div style="overflow-x:auto;max-height:360px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>${pdbAuditTab === 'migrations' ? 'Migration Name' : 'Release Script'}</th>
+              <th>Status</th>
+              <th>Changed By</th>
+              <th>Changed On</th>
+              <th>Applied On</th>
+              <th>Summary</th>
+              <th>Log</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${indexed.length ? indexed.map(({ r, idx }) => {
+              const cls = r.status === 'Failed' ? 'b-err' : (r.status === 'Success' || r.status === 'Baseline' ? 'b-ok' : 'b-info');
+              const isSel = idx === pdbAuditSelectedRowIdx;
+              const sumText = (r.script_details || '').trim();
+              const shortSum = sumText.length > 70 ? sumText.slice(0, 70) + '…' : (sumText || '—');
+              const hasLog = !!((r.error_message || '').trim() && (r.error_message || '').trim() !== 'NULL') || !!sumText;
+              return `
+                <tr onclick="selectPdbAuditRow(${idx})" style="cursor:pointer;background:${isSel ? '#eff6ff' : (r.status === 'Failed' ? '#fff5f5' : '')};">
+                  <td class="mono" style="font-size:12px;font-weight:600;">${esc(r.name)}</td>
+                  <td>${badge(r.status, cls)}</td>
+                  <td style="font-size:12px;">${esc(r.changed_by || '—')}</td>
+                  <td class="mono" style="font-size:11.5px;white-space:nowrap;" title="${esc(r.changed_on || '')}">${esc(fmtDateTime(r.changed_on))}</td>
+                  <td class="mono" style="font-size:11.5px;white-space:nowrap;" title="${esc(r.applied_on || '')}">${esc(fmtDateTime(r.applied_on))}</td>
+                  <td style="font-size:11.5px;color:var(--muted);max-width:260px;">${esc(shortSum)}</td>
+                  <td><button type="button" class="small ${isSel ? 'primary' : ''}" onclick="event.stopPropagation();selectPdbAuditRow(${idx})">${hasLog ? 'View Log' : 'Details'}</button></td>
+                </tr>
+              `;
+            }).join('') : `<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:18px;">No records match the current filter.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+    renderPdbAuditLogDrawer();
+  }
+
+  function selectPdbAuditRow(idx) {
+    pdbAuditSelectedRowIdx = idx;
+    renderPdbAuditDetail();
+    const drawer = document.getElementById('pdbAuditLogDrawer');
+    if (drawer && !drawer.classList.contains('hidden')) {
+      drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  function _copyTextToClipboard(text) {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(() => showToast('Copied', 'Log copied to clipboard.', 'success')).catch(() => {});
+    }
+  }
+
+  function renderPdbAuditLogDrawer() {
+    const drawer = document.getElementById('pdbAuditLogDrawer');
+    if (!drawer || !pdbAuditDetail) return;
+    const rows = pdbAuditTab === 'migrations' ? (pdbAuditDetail.migrations || []) : (pdbAuditDetail.releases || []);
+    if (pdbAuditSelectedRowIdx < 0 || pdbAuditSelectedRowIdx >= rows.length) {
+      drawer.classList.add('hidden');
+      return;
+    }
+    const r = rows[pdbAuditSelectedRowIdx];
+    const cls = r.status === 'Failed' ? 'b-err' : (r.status === 'Success' || r.status === 'Baseline' ? 'b-ok' : 'b-info');
+    const rawErr = (r.error_message || '').trim();
+    let entries = [];
+    if (rawErr && rawErr !== 'NULL') {
+      try {
+        const parsed = JSON.parse(rawErr);
+        entries = Array.isArray(parsed) ? parsed : [{ status: r.status, dateUtc: r.applied_on, error: rawErr }];
+      } catch (_) {
+        entries = [{ status: r.status, dateUtc: r.applied_on, error: rawErr }];
+      }
+    }
+
+    const logBlocksHtml = entries.length ? entries.map((e, i) => {
+      const est = e.status || 'Info';
+      const ecls = est === 'Failed' ? 'b-err' : (est === 'Success' || est === 'Baseline' ? 'b-ok' : 'b-info');
+      const errTxt = (e.error || '').trim();
+      return `
+        <div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;background:#f8fafc;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:${errTxt ? '8px' : '0'};">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="mono" style="font-size:11px;color:var(--muted);">#${i + 1}</span>
+              ${badge(est, ecls)}
+              <span class="mono" style="font-size:11.5px;color:var(--muted);" title="${esc(e.dateUtc || '')}">${esc(e.dateUtc ? fmtDateTime(e.dateUtc) : 'No timestamp')}</span>
+            </div>
+            ${errTxt ? `<button type="button" class="small" onclick="_copyTextToClipboard(this.getAttribute('data-log'))" data-log="${esc(errTxt)}">Copy Error</button>` : ''}
+          </div>
+          ${errTxt ? `<div class="log-box" style="max-height:240px;"><div class="log-line err">${esc(errTxt)}</div></div>` : `<div style="font-size:12px;color:var(--muted);">Execution completed without errors.</div>`}
+        </div>
+      `;
+    }).join('') : `<div style="font-size:12px;color:var(--muted);padding:8px 0;">No error or execution JSON history recorded for this item.</div>`;
+
+    drawer.classList.remove('hidden');
+    drawer.innerHTML = `
+      <div class="section-head" style="margin-bottom:10px;">
+        <div>
+          <div class="section-title mono" style="font-size:14px;">${esc(r.name)} ${badge(r.status, cls)}</div>
+          <div class="section-sub" style="margin-top:4px;">
+            Changed By: <b>${esc(r.changed_by || '—')}</b> &nbsp;|&nbsp;
+            Changed On: <span class="mono" title="${esc(r.changed_on || '')}">${esc(fmtDateTime(r.changed_on))}</span> &nbsp;|&nbsp;
+            Applied On: <span class="mono" title="${esc(r.applied_on || '')}">${esc(fmtDateTime(r.applied_on))}</span>
+          </div>
+        </div>
+        <button type="button" class="small" onclick="pdbAuditSelectedRowIdx=-1;renderPdbAuditDetail();">Close Log</button>
+      </div>
+      ${r.script_details ? `
+        <div style="margin-bottom:12px;">
+          <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Script Details</div>
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.5;max-height:140px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;">${esc(r.script_details)}</div>
+        </div>
+      ` : ''}
+      <div>
+        <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Execution &amp; Error Log History (${entries.length})</div>
+        ${logBlocksHtml}
+      </div>
+    `;
+  }
+
+  async function loadConfigScreen() {
+    const card = document.getElementById('toolConfigCard');
+    try {
+      const res = await fetch('/api/config');
+      const data = await res.json();
+      const c = data.config || {};
+      const t = TOOLS_CATALOG.find(x => x.id === 'config');
+      cfgUseRawConn = false;
+      card.innerHTML = `
+        <div class="section-head">
+          <div>
+            <div class="section-title">${esc(t.title)} ${c.using_custom_config ? badge('Custom Saved', 'b-ok') : badge('Default / Env', 'b-info')}</div>
+            <div class="section-sub" style="margin-top:4px;">Configure by pasting a full <span class="mono">MASTER_CONN</span> string or filling the fields below.</div>
+          </div>
+          <div class="mono" style="font-size:11px;color:var(--muted);">${esc(c.config_path || '')}</div>
+        </div>
+        <div class="field" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
+            <label style="margin:0;">Connection String (MASTER_CONN)</label>
+            <div style="display:flex;gap:6px;">
+              <button type="button" style="padding:3px 9px;font-size:11px;" onclick="applyConfigPreset('dit-sql')">Preset: DIT Remote (db-server.example.local SQL)</button>
+              <button type="button" style="padding:3px 9px;font-size:11px;" onclick="applyConfigPreset('local-win')">Preset: Local Windows Auth</button>
+            </div>
+          </div>
+          <input type="text" id="cfgConnString" class="mono" value="${esc(c.connection_string_masked || '')}" oninput="_parseConnStringIntoFields(this.value)" placeholder="Data Source=localhost;Initial Catalog=App_Master;Integrated Security=True;Trust Server Certificate=True" />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>SQL Server / Host</label>
+            <input type="text" id="cfgSqlServer" value="${esc(c.sql_server || '')}" oninput="_buildPreviewConnFromFields()" placeholder="e.g. db-server.example.local or localhost" />
+          </div>
+          <div class="field">
+            <label>Master Database Name</label>
+            <input type="text" id="cfgMasterDb" value="${esc(c.master_db || '')}" oninput="_buildPreviewConnFromFields()" placeholder="e.g. Example_MasterDB or App_Master" />
+          </div>
+          <div class="field">
+            <label>Authentication Mode</label>
+            <select id="cfgAuthMode" onchange="toggleCfgAuthFields(true)">
+              <option value="sql"${c.auth_mode !== 'windows' ? ' selected' : ''}>SQL Server Login</option>
+              <option value="windows"${c.auth_mode === 'windows' ? ' selected' : ''}>Windows Integrated Security</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>SQL Username</label>
+            <input type="text" id="cfgSqlUser" value="${esc(c.sql_user || '')}" oninput="_buildPreviewConnFromFields()" placeholder="e.g. sql_user" />
+          </div>
+          <div class="field">
+            <label>SQL Password</label>
+            <input type="password" id="cfgSqlPassword" value="" oninput="_buildPreviewConnFromFields()" placeholder="${c.has_password ? '•••••••• (unchanged if blank)' : 'Enter password'}" />
+          </div>
+          <div class="field">
+            <label>Default Environment</label>
+            <select id="cfgDefaultEnv">
+              <option value="DIT"${c.default_env === 'DIT' ? ' selected' : ''}>DIT (DEV)</option>
+              <option value="SIT"${c.default_env === 'SIT' ? ' selected' : ''}>SIT (TEST)</option>
+              <option value="PROD"${c.default_env === 'PROD' ? ' selected' : ''}>PROD (main)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Trust Server Certificate</label>
+            <select id="cfgTrustCert" onchange="_buildPreviewConnFromFields()">
+              <option value="true"${c.trust_cert !== false ? ' selected' : ''}>True (Recommended for Local/VPN)</option>
+              <option value="false"${c.trust_cert === false ? ' selected' : ''}>False</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Encrypt Connection</label>
+            <select id="cfgEncrypt" onchange="_buildPreviewConnFromFields()">
+              <option value="false"${!c.encrypt ? ' selected' : ''}>False</option>
+              <option value="true"${c.encrypt ? ' selected' : ''}>True (Azure SQL / TLS)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Default Parallel Workers</label>
+            <input type="number" id="cfgDefaultWorkers" value="${esc(c.default_workers || 4)}" min="1" max="8" />
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <button class="primary" onclick="saveConfigScreen()">Save Configuration</button>
+          <button onclick="testConfigScreen()">Test Connection</button>
+          <button onclick="resetConfigScreen()">Reset to Defaults</button>
+        </div>
+        <div id="cfgStatusMsg" style="margin-top:12px;"></div>
+      `;
+      toggleCfgAuthFields(false);
+    } catch (err) {
+      card.innerHTML = `<div class="error-banner"><b>Failed to Load Config</b><div class="mono">${esc(err)}</div></div>`;
+    }
+  }
+
+  async function saveConfigScreen() {
+    const box = document.getElementById('cfgStatusMsg');
+    box.innerHTML = '<div class="loading-box" style="padding:10px;"><span class="spinner"></span> Saving configuration...</div>';
+    try {
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(_readConfigFormValues()),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        box.innerHTML = `<div class="error-banner"><b>Save Failed</b><div class="mono">${esc(data.error || 'Unknown error')}</div></div>`;
+        return;
+      }
+      if (data.config) {
+        configuredEnv = data.config.default_env || 'DIT';
+        configuredWorkers = Number(data.config.default_workers || 4);
+      }
+      toolProjectsEnv = '';
+      toolProjects = [];
+      await loadConfigScreen();
+      showToast('Configuration Saved', 'Updated Master DB & environment settings.', 'success');
+      document.getElementById('cfgStatusMsg').innerHTML = `<div class="card" style="background:var(--ok-bg);border-color:rgba(16,185,129,0.35);color:var(--ok);padding:10px 14px;font-size:12px;"><b>Saved:</b> Configuration updated and applied to active session.</div>`;
+    } catch (err) {
+      showToast('Save Failed', String(err), 'error');
+      box.innerHTML = `<div class="error-banner"><b>Save Error</b><div class="mono">${esc(err)}</div></div>`;
+    }
+  }
+
+  async function testConfigScreen() {
+    const box = document.getElementById('cfgStatusMsg');
+    box.innerHTML = '<div class="loading-box" style="padding:10px;"><span class="spinner"></span> Testing SQL Server connection...</div>';
+    setGlobalLoading(true);
+    try {
+      const res = await fetch('/api/config/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(_readConfigFormValues()),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast('Connection Successful', `${data.server_name} / ${data.db_name} (${data.latency_ms} ms)`, 'success');
+        box.innerHTML = `<div class="card" style="background:var(--ok-bg);border-color:rgba(16,185,129,0.35);color:var(--ok);padding:10px 14px;font-size:12px;"><b>Connected (${esc(data.latency_ms)} ms):</b> Server=<span class="mono">${esc(data.server_name)}</span> | DB=<span class="mono">${esc(data.db_name)}</span> | Login=<span class="mono">${esc(data.login_name)}</span></div>`;
+      } else {
+        showToast('Connection Failed', data.error || 'Unable to connect', 'error');
+        box.innerHTML = `<div class="error-banner"><b>Connection Failed (${esc(data.latency_ms ?? '-')} ms)</b><div class="mono">${esc(data.error || 'Unknown error')}</div></div>`;
+      }
+    } catch (err) {
+      showToast('Test Error', String(err), 'error');
+      box.innerHTML = `<div class="error-banner"><b>Test Error</b><div class="mono">${esc(err)}</div></div>`;
+    } finally {
+      setGlobalLoading(false);
+    }
+  }
+
+  async function resetConfigScreen() {
+    if (!confirm('Reset configuration back to defaults?')) return;
+    const box = document.getElementById('cfgStatusMsg');
+    try {
+      const res = await fetch('/api/config/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const data = await res.json();
+      if (data.config) {
+        configuredEnv = data.config.default_env || 'DIT';
+        configuredWorkers = Number(data.config.default_workers || 4);
+      }
+      toolProjectsEnv = '';
+      toolProjects = [];
+      await loadConfigScreen();
+      showToast('Configuration Reset', 'Reverted to default/environment configuration.', 'info');
+      document.getElementById('cfgStatusMsg').innerHTML = `<div class="card" style="padding:10px 14px;font-size:12px;"><b>Reset:</b> Reverted to default/environment configuration.</div>`;
+    } catch (err) {
+      showToast('Reset Failed', String(err), 'error');
+      box.innerHTML = `<div class="error-banner"><b>Reset Error</b><div class="mono">${esc(err)}</div></div>`;
+    }
+  }
+
+  function togglePdbCrJobs() {
+    const mode = document.getElementById('toolCrMode')?.value;
+    const box = document.getElementById('pdbCrJobsBox');
+    if (box) box.classList.toggle('hidden', mode !== 'custom');
+  }
+
+  async function executeSelectedTool() {
+    const t = TOOLS_CATALOG.find(x => x.id === selectedToolId);
+    const alreadyRunning = Object.values(trackedJobs).find(j => j.action === t.id && j.status === 'Running');
+    if (alreadyRunning) {
+      showToast(`${t.title} Already Running`, `Job #${alreadyRunning.job_id} is still running. Cancel it first or wait for completion.`, 'warn');
+      return;
+    }
+    const envName = document.getElementById('toolEnv')?.value || configuredEnv || 'DIT';
+    const payload = { action: t.id, env: envName };
+
+    if (t.id === 'sync') {
+      const checked = Array.from(document.querySelectorAll('.tool-db-cb:checked')).map(c => c.value);
+      const scopeLabel = checked.length ? `${checked.length} selected DB(s)` : 'ALL active PDBs';
+      if (!confirm(`Sync ${scopeLabel} in ${envName}?`)) return;
+      payload.deploy_mode = document.getElementById('toolSyncMode').value;
+      payload.workers = Number(document.getElementById('toolWorkers').value || 4);
+      if (checked.length) payload.databases = checked;
+    } else if (t.id === 'delete-db') {
+      const targetDb = (document.getElementById('toolDeleteDb')?.value || '').trim();
+      const confirmDb = (document.getElementById('toolDeleteConfirm')?.value || '').trim();
+      if (!targetDb) {
+        showToast('Select a Database', 'Please choose a project database to delete.', 'warn');
+        return;
+      }
+      if (confirmDb !== targetDb) {
+        showToast('Confirmation Mismatch', `Type '${targetDb}' exactly to confirm permanent deletion.`, 'error');
+        return;
+      }
+      if (!confirm(`PERMANENT DELETE: Really DROP [${targetDb}] and remove its Master DB records? This cannot be undone.`)) return;
+      payload.target_db = targetDb;
+      payload.confirm_db = confirmDb;
+    } else if (t.id === 'generate') {
+      payload.skip_validate = document.getElementById('toolSkipValidate').value === 'true';
+    } else if (t.id === 'code-review') {
+      const mode = document.getElementById('toolCrMode').value;
+      payload.quick_only = mode === 'quick';
+      payload.verbose = document.getElementById('toolCrVerbose').value === 'true';
+      if (mode === 'custom') {
+        payload.run_jira = !!document.getElementById('pdbCrJira')?.checked;
+        payload.run_lint = !!document.getElementById('pdbCrLint')?.checked;
+        payload.run_format = !!document.getElementById('pdbCrFormat')?.checked;
+        payload.run_seed = !!document.getElementById('pdbCrSeed')?.checked;
+        payload.run_build = !!document.getElementById('pdbCrBuild')?.checked;
+        payload.run_validate = !!document.getElementById('pdbCrValidate')?.checked;
+        if (!(payload.run_jira || payload.run_lint || payload.run_format || payload.run_seed || payload.run_build || payload.run_validate)) {
+          showToast('No Jobs Selected', 'Select at least one Code Review job.', 'warn');
+          return;
+        }
+      }
+    }
+
+    const outCard = document.getElementById('toolOutputCard');
+    outCard.classList.remove('hidden');
+    outCard.innerHTML = `<div class="loading-box"><span class="spinner"></span> Starting ${esc(t.title)} on ${esc(envName)}...</div>`;
+    setGlobalLoading(true);
+
+    try {
+      const res = await fetch('/api/tools/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const startData = await res.json();
+      if (startData.error || !startData.job_id) {
+        showToast(`Failed to Start ${t.title}`, startData.error || 'Unknown error', 'error');
+        outCard.innerHTML = `<div class="error-banner"><b>Failed to Start Job</b><div class="mono">${esc(startData.error || 'Unknown error')}</div></div>`;
+        return;
+      }
+
+      const jobId = startData.job_id;
+      trackedJobs[jobId] = {
+        job_id: jobId, action: t.id, env: envName, status: 'Running',
+        exit_code: null, elapsed_seconds: 0, lines: [], errors: [], warnings: [], report: null,
+        _seq: Date.now(),
+      };
+      latestJobByTool[t.id] = jobId;
+      showToast(`${t.title} Started`, `Running on ${envName} (Job #${jobId})`, 'info');
+      renderToolConfig();
+      renderToolsSidebar();
+      ensureGlobalJobPolling();
+      await pollRunningJobsTick();
+    } catch (err) {
+      showToast(`Execution Error`, String(err), 'error');
+      outCard.innerHTML = `<div class="error-banner"><b>Execution Error</b><div class="mono">${esc(err)}</div></div>`;
+    } finally {
+      setGlobalLoading(false);
+    }
+  }
+
+  function downloadToolJobLog(jobId) {
+    const text = (trackedJobs[jobId]?.lines || []).join('\n');
+    const blob = new Blob([text + '\n'], { type: 'text/plain' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `pdb-tool-job-${jobId}.log`; a.click();
+  }
+
+  function renderToolJobState(toolMeta, job) {
+    const outCard = document.getElementById('toolOutputCard');
+    const isRunning = job.status === 'Running';
+    const isOk = job.status === 'Success';
+    const isCancelled = job.status === 'Cancelled';
+    const stBadge = isRunning
+      ? badge('RUNNING', 'b-info')
+      : (isOk ? badge('SUCCESS', 'b-ok') : (isCancelled ? badge('CANCELLED', 'b-warn') : badge('FAILED (Exit ' + job.exit_code + ')', 'b-err')));
+
+    const errBlock = (job.errors && job.errors.length) ? `
+      <div class="error-banner" style="margin-bottom:12px;">
+        <b>Error Details (${job.errors.length})</b>
+        <div style="margin-top:6px;max-height:160px;overflow-y:auto;">
+          ${job.errors.map(e => `<div class="mono" style="margin-bottom:2px;">${esc(e)}</div>`).join('')}
+        </div>
+      </div>
+    ` : '';
+
+    let summaryBlock = '';
+    if (!isRunning) {
+      const rep = job.report;
+      const repSummary = rep ? (() => {
+        const s = rep.summary || {};
+        return `
+          <div class="impact-grid" style="margin-top:10px;">
+            <div class="impact-box"><div class="i-title">Mode &amp; DBs</div><div class="i-main">${rep.dry_run ? 'PREVIEW' : 'EXECUTED'}</div><div class="i-detail">Databases: <b>${s.total_databases ?? 0}</b></div></div>
+            <div class="impact-box"><div class="i-title">Tables Cleaned</div><div class="i-main">${(s.total_raw_tables_dropped ?? 0) + (s.total_bkp_tables_dropped ?? 0)}</div><div class="i-detail">Raw: <b>${s.total_raw_tables_dropped ?? 0}</b> (${s.raw_tables_space_freed_mb ?? 0} MB) &middot; *bkp*: <b>${s.total_bkp_tables_dropped ?? 0}</b></div></div>
+            <div class="impact-box"><div class="i-title">Logs &amp; Indexes</div><div class="i-main">${(s.total_rows_deleted ?? 0).toLocaleString()}</div><div class="i-detail">Log rows &middot; Indexes: <b>${s.total_indexes_maintained ?? 0}</b></div></div>
+            <div class="impact-box"><div class="i-title">Dup Tables (Info)</div><div class="i-main" style="color:var(--purple)">${s.total_duplicate_tables_found ?? 0}</div><div class="i-detail">${s.duplicate_tables_size_mb ?? 0} MB (report only)</div></div>
+          </div>
+        `;
+      })() : `
+        <div class="impact-grid" style="margin-top:10px;">
+          <div class="impact-box"><div class="i-title">Final Status</div><div class="i-main" style="color:${isOk ? 'var(--ok)' : 'var(--err)'}">${esc(job.status)}</div><div class="i-detail">Exit Code: <b>${job.exit_code}</b></div></div>
+          <div class="impact-box"><div class="i-title">Duration</div><div class="i-main">${esc(fmtDuration(job.elapsed_seconds))}</div><div class="i-detail">Environment: <b>${esc(job.env)}</b></div></div>
+          <div class="impact-box"><div class="i-title">Log Lines</div><div class="i-main">${job.line_count}</div><div class="i-detail">Errors: <b>${job.error_count}</b> &middot; Warnings: <b>${job.warning_count}</b></div></div>
+        </div>
+      `;
+      summaryBlock = `
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:12px;">
+          <div class="section-head" style="margin-bottom:4px;">
+            <div class="section-title">Summary Report &mdash; ${esc(toolMeta.title)}</div>
+            ${rep ? `<button class="primary small" onclick="openCleanerReportFromTool()">View Full Report in Audit Records</button>` : ''}
+          </div>
+          ${repSummary}
+        </div>
+      `;
+    }
+
+    const logHtml = (job.lines || []).map(ln => {
+      const low = ln.toLowerCase();
+      const isValidating = /^\s*\[\d+\/\d+\]\s*\(\d+%\)\s*validating:/i.test(ln);
+      let cls = '';
+      if (!isValidating && (/(\[(?:error|fail|failed)\]|^(?:error|fatal|traceback)\b|\b(?:error|fatal|exception|failed)\s*:|\bdeployment failed\b|\bmsg\s+\d+,\s*level\s+\d+|\bsqlcmd:\s*error:)/i.test(ln))) cls = 'err';
+      else if (low.includes('warn')) cls = 'bkp';
+      else if (low.includes('[pass]') || low.includes('[ok]') || low.includes('success') || low.includes('[summary]')) cls = 'ok';
+      return `<div class="log-line ${cls}">${esc(ln)}</div>`;
+    }).join('');
+
+    outCard.innerHTML = `
+      <div class="section-head">
+        <div class="section-title">
+          ${isRunning ? '<span class="spinner"></span>' : ''}
+          Job #${esc(job.job_id)} &mdash; ${esc(toolMeta.title)} (${esc(job.env)}) ${stBadge}
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;font-size:12px;color:var(--muted);">
+          <span>Elapsed: <b>${esc(fmtDuration(job.elapsed_seconds))}</b></span>
+          <span>Lines: <b>${job.line_count}</b></span>
+          <span>Errors: <b style="color:${job.error_count ? 'var(--err)' : 'inherit'}">${job.error_count}</b></span>
+          ${isRunning ? `<button type="button" class="danger small" onclick="cancelJob('${esc(job.job_id)}', event)">Cancel Job</button>` : ''}
+          <button class="small" onclick="downloadToolJobLog('${esc(job.job_id)}')">Download Log</button>
+        </div>
+      </div>
+      ${errBlock}
+      ${summaryBlock}
+      <div class="log-box" id="liveJobLogBox" style="max-height:380px;">
+        ${logHtml || '<div class="empty">Waiting for output...</div>'}
+      </div>
+    `;
+    const box = document.getElementById('liveJobLogBox');
+    if (box && isRunning) box.scrollTop = box.scrollHeight;
+  }
+
+  async function loadInitialConfig() {
+    try {
+      const res = await fetch('/api/config');
+      const data = await res.json();
+      if (data.config) {
+        configuredEnv = data.config.default_env || 'DIT';
+        configuredWorkers = Number(data.config.default_workers || 4);
+        const srvEl = document.getElementById('topServerName');
+        if (srvEl && data.config.sql_server) {
+          srvEl.textContent = `Server: ${data.config.sql_server}${data.config.master_db ? ' / ' + data.config.master_db : ''}`;
+        }
+        if (activeMode === 'tools' && selectedToolId !== 'config') renderToolConfig();
+      }
+    } catch (_) {}
+  }
+
+  let _knownServerToken = null;
+  function startServerHeartbeat() {
+    const tick = async () => {
+      try {
+        const res = await fetch('/api/ping', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.server_token) return;
+        if (_knownServerToken && _knownServerToken !== data.server_token) {
+          window.location.reload();
+          return;
+        }
+        _knownServerToken = data.server_token;
+      } catch (_) {}
+    };
+    tick();
+    setInterval(tick, 750);
+  }
+
+  // Init
+  selectTool('generate');
+  loadInitialConfig();
+  syncJobsFromServer();
+  startServerHeartbeat();
+</script>
+</body>
+</html>

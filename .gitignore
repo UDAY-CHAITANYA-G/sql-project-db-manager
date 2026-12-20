@@ -1,0 +1,33 @@
+# Secrets & local config
+.env
+.env.*
+!.env.example
+*.local.json
+config.json
+!config.example.json
+
+# Logs, dumps, backups
+*.log
+*.bak
+*.zip
+*-report.json
+*-audit.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# .NET / Visual Studio
+bin/
+obj/
+publish/
+.vs/
+*.user
+*.suo
+
+# OS / IDE
+.DS_Store
+Thumbs.db

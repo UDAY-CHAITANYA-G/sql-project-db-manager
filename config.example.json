@@ -1,0 +1,7 @@
+{
+  "sql_server": "localhost",
+  "database": "Example_ProjectDB",
+  "auth_mode": "windows",
+  "sql_user": "",
+  "environment": "DEV"
+}
